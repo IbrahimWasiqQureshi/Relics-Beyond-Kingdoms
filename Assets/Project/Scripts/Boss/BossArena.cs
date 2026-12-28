@@ -23,10 +23,20 @@ public class BossArena : MonoBehaviour
     [Tooltip("Entering this circle (around this object) starts the fight.")]
     public float radius = 11f;
     public float startDelay = 0.4f;
+    [Tooltip("Camera intro played when the fight starts (empty = no intro, the fight starts at once).")]
+    public BossIntroCutscene introCutscene;
 
     [Header("Fog gate (seals the entrance during the fight)")]
     public Transform fogGate;
     public Vector3 fogSize = new Vector3(0.6f, 6f, 9f);
+
+    [Header("Temple guardians (entrance sealed until they are dead)")]
+    [Tooltip("The fog gate stays closed until every one of these is dead. Empty = the entrance is open from the start.")]
+    public GameObject[] guardians;
+    [Tooltip("Shown when you walk up to the sealed entrance.")]
+    public string sealedMessage = "The temple is sealed. Defeat its guardians.";
+    public string unsealedMessage = "The temple seal is broken.";
+    public float promptDistance = 7f;
 
     public FightState State { get { return state; } }
 
@@ -38,6 +48,8 @@ public class BossArena : MonoBehaviour
 
     private BoxCollider fogCollider;
     private ParticleSystem fogFx;
+    private bool sealedByGuardians;
+    private float nextSealPromptAt;
 
     // HUD
     private float shownHealth = 1f, lagHealth = 1f, lagHoldUntil;
@@ -54,6 +66,8 @@ public class BossArena : MonoBehaviour
     {
         BuildFogGate();
         SetFog(false);
+        sealedByGuardians = GuardiansAlive() > 0;
+        if (sealedByGuardians) SetFog(true);
         if (boss != null) boss.OnDefeated += Won;
     }
 
@@ -80,6 +94,29 @@ public class BossArena : MonoBehaviour
         {
             if (boss.IsDead) { Won(); return; }
 
+            // the entrance stays sealed until the temple guardians are dead
+            if (sealedByGuardians)
+            {
+                int alive = GuardiansAlive();
+                if (alive == 0)
+                {
+                    sealedByGuardians = false;
+                    SetFog(false);
+                    GamePrompt.Show(unsealedMessage);
+                }
+                else
+                {
+                    if (fogGate != null && Time.time >= nextSealPromptAt &&
+                        FlatDistance(player.position, fogGate.position) < promptDistance)
+                    {
+                        GamePrompt.Show(sealedMessage + "  (" + alive + " remaining)");
+                        nextSealPromptAt = Time.time + 4f;
+                    }
+                    insideSince = -1f;
+                    return;
+                }
+            }
+
             bool inside = IsInside(player.position) && playerHealth != null && !playerHealth.IsDead() && !DeathScreen.IsShowing;
             if (!inside) { insideSince = -1f; return; }
             if (insideSince < 0f) insideSince = Time.time;
@@ -98,6 +135,44 @@ public class BossArena : MonoBehaviour
         }
     }
 
+    // ---------------------------------------------------------------
+    // temple guardians
+    // ---------------------------------------------------------------
+
+    private int GuardiansAlive()
+    {
+        if (guardians == null) return 0;
+        int n = 0;
+        foreach (GameObject g in guardians) if (IsAlive(g)) n++;
+        return n;
+    }
+
+    // destroyed, switched off or flagged dead = not standing in your way
+    private static bool IsAlive(GameObject g)
+    {
+        if (g == null || !g.activeInHierarchy) return false;
+        const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        foreach (MonoBehaviour m in g.GetComponents<MonoBehaviour>())
+        {
+            if (m == null) continue;
+            System.Type t = m.GetType();
+            System.Reflection.PropertyInfo p = t.GetProperty("IsDead", F);
+            if (p != null && p.PropertyType == typeof(bool) && p.GetIndexParameters().Length == 0)
+                return !(bool)p.GetValue(m, null);
+            System.Reflection.FieldInfo f = t.GetField("isDead", F);
+            if (f != null && f.FieldType == typeof(bool))
+                return !(bool)f.GetValue(m);
+        }
+        return true;
+    }
+
+    private static float FlatDistance(Vector3 a, Vector3 b)
+    {
+        a.y = 0f; b.y = 0f;
+        return Vector3.Distance(a, b);
+    }
+
     private bool IsInside(Vector3 p)
     {
         Vector3 d = p - transform.position;
@@ -112,7 +187,12 @@ public class BossArena : MonoBehaviour
         deathHandled = false;
         shownHealth = lagHealth = 1f;
         SetFog(true);
-        boss.Wake();
+
+        // intro cutscene first (it wakes the boss during his close-up), otherwise straight in
+        if (introCutscene != null && introCutscene.ShouldPlay && player != null)
+            introCutscene.Play(boss, player, boss.Wake);
+        else
+            boss.Wake();
     }
 
     /// Called by CheckpointManager while the screen is black after "YOU DIED".
@@ -194,6 +274,8 @@ public class BossArena : MonoBehaviour
 
     private void SetFog(bool on)
     {
+        if (fogCollider != null && fogGate != null && fogCollider.enabled != on)
+            GameAudio.Play("fog_gate", fogGate.position + Vector3.up * 2f, on ? 1f : 0.7f);
         if (fogCollider != null) fogCollider.enabled = on;
         if (fogFx == null) return;
         if (on) { if (!fogFx.isPlaying) fogFx.Play(); }
@@ -212,7 +294,7 @@ public class BossArena : MonoBehaviour
         float s = Screen.height / 1080f;
         GameUIStyle ui = GameUIStyle.Get();
 
-        bool showBar = state == FightState.Fighting && boss.Engaged && !boss.IsDead;
+        bool showBar = state == FightState.Fighting && boss.Engaged && !boss.IsDead && !BossIntroCutscene.IsPlaying;
         hudAlpha = Mathf.MoveTowards(hudAlpha, showBar ? 1f : 0f, Time.unscaledDeltaTime * 2.5f);
 
         if (hudAlpha > 0.001f)

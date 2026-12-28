@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f2a1d7a1c4dafd14481e47ab390623a2, type: 3}
+  m_Name: BossRewardSettings_LordCommander
+  m_EditorClassIdentifier: Assembly-CSharp::BossRewardSettings
+  maxEpisodeSeconds: 90
+  bossTrainingHealth: 300
+  winReward: 1
+  loseReward: -1
+  timeoutReward: -0.4
+  damageDealt: 1
+  damageTaken: -1
+  attackUseCost: -0.004
+  backstepUseCost: -0.006
+  timePenaltyPerSecond: -0.01
+  tooFarPerSecond: -0.03
+  tooFarDistance: 9
+  pressurePerSecond: 0.03
+  pressureDistance: 3.6
+  guardBreakBonus: 0.06
+  spacingPerSecond: 0.03
+  spacingRing: {x: 4, y: 7.5}
+  evadedAttack: 0.05
+  counterWindowSeconds: 1.5
+  counterAttackBonus: 0.15
+  rangedHitBonus: 0.05

@@ -1,83 +1,69 @@
 using UnityEngine;
 
 // =====================================================================
-// BossRewardSettings  =  the "score sheet" for one boss.
+// BossRewardSettings  =  the "score sheet" used while TRAINING the RL boss.
 //
-// Create one per boss:  Right-click in Project > Create > Boss RL > Reward Settings
-// Change the numbers here, never in code. Boss 2 gets its own copy.
+// Create one:  Project window > right-click > Create > Boss RL > Reward Settings
+// Change the numbers here, never in code.
 //
-// Idea: BIG rewards for winning/losing, MEDIUM rewards for damage,
-// SMALL rewards to guide good habits. Small must stay small, or the boss
-// learns to farm the small rewards instead of fighting.
+// BIG     win / lose
+// MEDIUM  damage dealt / taken
+// SMALL   habits - and the ADAPTIVE part: he is paid for pressure when the
+//         player is defensive, and for spacing + evading + counter-attacks
+//         when the player is aggressive. 'Lean' (-1 defensive .. +1
+//         aggressive) comes from PlayerCombatAnalyzer.
+// Small rewards must stay small, or he farms them instead of fighting.
 // =====================================================================
 
 [CreateAssetMenu(menuName = "Boss RL/Reward Settings", fileName = "BossRewardSettings")]
 public class BossRewardSettings : ScriptableObject
 {
     [Header("Episode")]
-    [Tooltip("An episode is one fight. It ends when someone dies or this time runs out.")]
-    public float maxEpisodeSeconds = 45f;
-
-    [Tooltip("Boss health during training. Smaller = shorter fights = faster learning.")]
-    public int bossTrainingHealth = 100;
+    [Tooltip("One episode = one fight. It ends when someone dies or this time runs out.")]
+    public float maxEpisodeSeconds = 90f;
+    [Tooltip("Boss health during training (the phases still happen at 65% / 30%).")]
+    public int bossTrainingHealth = 300;
 
     [Header("Win / lose  (big)")]
-    [Tooltip("The player died.")]
     public float winReward = 1f;
-
-    [Tooltip("The boss died.")]
     public float loseReward = -1f;
-
-    [Tooltip("Nobody died in time. Small penalty so the boss does not hide.")]
-    public float timeoutReward = -0.3f;
+    [Tooltip("Nobody died in time. Small penalty so he does not stall.")]
+    public float timeoutReward = -0.4f;
 
     [Header("Damage  (medium)")]
-    [Tooltip("Reward for hurting the player. Scaled: 100% of the player's health = this number.")]
+    [Tooltip("Hurting the player. 100% of the player's health = this number.")]
     public float damageDealt = 1f;
-
-    [Tooltip("Penalty for getting hurt. Scaled: 100% of the boss's health = this number.")]
+    [Tooltip("Getting hurt. 100% of the boss's health = this number.")]
     public float damageTaken = -1f;
 
-    [Header("Fight skill  (small)")]
-    [Tooltip("The boss blocked an incoming hit.")]
-    public float blockedAHit = 0.05f;
-
-    [Tooltip("The boss swung and the player blocked it.")]
-    public float attackWasBlocked = -0.03f;
-
-    [Tooltip("The boss swung and the player dodged it.")]
-    public float attackWasDodged = -0.03f;
-
-    [Tooltip("Cost of every swing / run attack. Stops pointless spamming.")]
+    [Header("Habits  (small)")]
+    [Tooltip("Cost of every attack. Stops pointless spamming.")]
     public float attackUseCost = -0.004f;
-
-    [Header("Every second  (tiny)")]
-    [Tooltip("Pushes the boss to finish the fight.")]
+    [Tooltip("Cost of every backstep. Stops backstepping for nothing.")]
+    public float backstepUseCost = -0.006f;
+    [Tooltip("Per second, pushes him to finish the fight.")]
     public float timePenaltyPerSecond = -0.01f;
+    [Tooltip("Per second while farther than 'tooFarDistance' (no hiding).")]
+    public float tooFarPerSecond = -0.03f;
+    public float tooFarDistance = 9f;
 
-    [Tooltip("Small reward for staying near the player (scaled by how close).")]
-    public float closenessPerSecond = 0.02f;
+    [Header("vs a DEFENSIVE player: pressure  (small, x how defensive he is)")]
+    [Tooltip("Per second inside 'pressureDistance' of the player.")]
+    public float pressurePerSecond = 0.03f;
+    public float pressureDistance = 3.6f;
+    [Tooltip("A heavy hit landed on (or through) the player's guard.")]
+    public float guardBreakBonus = 0.06f;
 
-    [Tooltip("Closeness reward only counts inside this distance (meters).")]
-    public float closenessRange = 8f;
-
-    [Header("Chasing  (small, cannot be farmed)")]
-    [Tooltip("Reward per meter for getting closer to the player while farther than melee range, and a penalty for backing away. Only changes in distance count, so standing still earns nothing.")]
-    public float approachShapingPerMeter = 0.05f;
-
-    [Header("Defensive play  (small)")]
-    [Tooltip("The player swung at the boss and missed because the boss moved out of the way.")]
+    [Header("vs an AGGRESSIVE player: patience  (small, x how aggressive he is)")]
+    [Tooltip("Per second while keeping the player inside this ring (meters).")]
+    public float spacingPerSecond = 0.03f;
+    public Vector2 spacingRing = new Vector2(4f, 7.5f);
+    [Tooltip("The player swung at him and missed (he backed off / backstepped).")]
     public float evadedAttack = 0.05f;
-
-    [Tooltip("After the boss blocks or evades an attack it has an 'opening' for this many seconds.")]
+    [Tooltip("After an evade he has an opening for this many seconds...")]
     public float counterWindowSeconds = 1.5f;
-
-    [Tooltip("Bonus when the boss hurts the player during that opening (a counter-attack).")]
-    public float counterAttackBonus = 0.3f;
-
-    [Tooltip("The boss dived out of the way and the hit passed through it.")]
-    public float dodgedHit = 0.1f;
-
-    [Tooltip("Cost of every dodge. Stops dodging for no reason.")]
-    public float dodgeUseCost = -0.01f;
+    [Tooltip("...and gets this bonus when he hurts the player inside it.")]
+    public float counterAttackBonus = 0.15f;
+    [Tooltip("A hit landed from range (Leaping Slam / shockwave).")]
+    public float rangedHitBonus = 0.05f;
 }

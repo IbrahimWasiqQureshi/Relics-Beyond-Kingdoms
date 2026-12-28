@@ -80,6 +80,8 @@ public class FakePlayerBot : MonoBehaviour, ICombatant, IDamageable
     [SerializeField] private float hitStunTime = 0.25f;
 
     [Header("Thinking")]
+    [Tooltip("Extra chance (added to every style) to block / dodge a swing that is coming. Higher = harder opponent.")]
+    [SerializeField, Range(0f, 1f)] private float reactBonus = 0f;
     [SerializeField] private float thinkMinTime = 0.2f;
     [SerializeField] private float thinkMaxTime = 0.5f;
 
@@ -369,7 +371,7 @@ public class FakePlayerBot : MonoBehaviour, ICombatant, IDamageable
             dist < threatDistance &&
             targetThreatening();
 
-        if (threatened && Random.value < w.react)
+        if (threatened && Random.value < Mathf.Min(1f, w.react + reactBonus))
         {
             float blockWeight = w.block;
             float dodgeWeight = dodgeCooldownTimer <= 0f ? w.dodge : 0f;

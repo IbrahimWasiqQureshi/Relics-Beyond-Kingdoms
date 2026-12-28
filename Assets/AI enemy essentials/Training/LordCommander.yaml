@@ -1,0 +1,41 @@
+# =====================================================================
+# Lord Commander RL boss - training config for mlagents-learn (PPO)
+#
+# 1) Unity: Tools > Relics > RL Boss > Build Training Scene  (once)
+# 2) Terminal (in the project folder, ML-Agents python env active):
+#       mlagents-learn "Assets/AI enemy essentials/Training/LordCommander.yaml" --run-id=LordCommander_v1
+#    then press Play in Unity (LordCommander_Training scene).
+#    Continue a stopped run:   add  --resume
+# 3) When done, copy results/LordCommander_v1/LordCommander.onnx into
+#    Assets/AI enemy essentials/RL/Models/ and drag it into the boss's
+#    Behavior Parameters > Model (Level 1 > Boss 1).
+# Watch progress:  tensorboard --logdir results
+# =====================================================================
+behaviors:
+  LordCommander:
+    trainer_type: ppo
+    hyperparameters:
+      batch_size: 1024
+      buffer_size: 20480
+      learning_rate: 3.0e-4
+      beta: 5.0e-3
+      epsilon: 0.2
+      lambd: 0.95
+      num_epoch: 3
+      learning_rate_schedule: linear
+    network_settings:
+      normalize: false
+      hidden_units: 256
+      num_layers: 2
+    reward_signals:
+      extrinsic:
+        gamma: 0.99
+        strength: 1.0
+    keep_checkpoints: 5
+    checkpoint_interval: 100000
+    max_steps: 1000000
+    time_horizon: 128
+    summary_freq: 10000
+engine_settings:
+  time_scale: 4
+  no_graphics: false

@@ -486,6 +486,7 @@ public class LordCommanderBoss : MonoBehaviour, IDamageable
 
     private void StartAttack(BossAttack a)
     {
+        GameAudio.PlayWithAnimation("boss_whoosh", transform.position + Vector3.up * 1.6f, animator);
         current = a;
         clock = 0f;
         hitIndex = 0;
@@ -606,6 +607,7 @@ public class LordCommanderBoss : MonoBehaviour, IDamageable
 
     private void Slam(BossAttack a)
     {
+        GameAudio.Play("boss_slam", transform.position);
         Vector3 at = sword != null ? sword.TransformPoint(bladeTip) : transform.position + transform.forward * 2f;
         RaycastHit ground;
         if (Physics.Raycast(at + Vector3.up * 2f, Vector3.down, out ground, 6f, ~0, QueryTriggerInteraction.Ignore)) at = ground.point;
@@ -716,6 +718,7 @@ public class LordCommanderBoss : MonoBehaviour, IDamageable
 
     private void BeginPhaseShift()
     {
+        GameAudio.Play("boss_phase", transform.position + Vector3.up * 1.6f);
         EndAttack();
         StopMoving();
         phase = pendingPhase;
@@ -814,6 +817,7 @@ public class LordCommanderBoss : MonoBehaviour, IDamageable
     // torso flinch (layer 2): his sword arm keeps going
     private void Flinch(bool heavy)
     {
+        if (heavy || UnityEngine.Random.value < 0.5f) GameAudio.Voice("enemy_hurt", this, 1.2f);
         flinchWeight = heavy ? 0.95f : 0.75f;
         if (animator != null) { animator.ResetTrigger("Flinch"); animator.SetTrigger("Flinch"); }
     }
@@ -831,6 +835,8 @@ public class LordCommanderBoss : MonoBehaviour, IDamageable
 
     private void Die()
     {
+        GameAudio.Voice("enemy_death", this, 1.3f);
+        GameAudio.PlayDelayed("body_fall", transform, 1.4f, 1.3f);
         if (isDead) return;
         isDead = true;
         EndAttack();

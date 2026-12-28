@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -14,6 +14,11 @@ namespace SunTemple
         public float RotationSpeed = 1f;
         private float MaxDistance = 5.0f;
 		public string playerTag = "Player";
+		[Tooltip("How close the player must be to use the door (m).")]
+		public float InteractRange = 2.2f;
+		[Tooltip("Show a message when the player walks up to this door while it is locked.")]
+		public bool ShowLockedPrompt = false;
+		public string LockedText = "The door is locked";
 		private Collider DoorCollider;
 
 		private GameObject Player;
@@ -74,8 +79,20 @@ namespace SunTemple
 					Rotate ();
 				}
 
-				if (Input.GetKeyDown (KeyCode.Mouse0)) {
-					TryToOpen ();
+				// press E (interact) next to the door to open / close it
+				if (!Rotating && PlayerNear ()) {
+					if (IsLocked) {
+						if (ShowLockedPrompt) {
+							GamePrompt.Show (LockedText);
+							if (GameInput.Down (KeyCode.E, Act.Interact)) GameAudio.Play ("door_locked", transform.position);
+						}
+					} else {
+						GamePrompt.Show ("Press " + GameInput.Key (Act.Interact) + " to " + (DoorClosed ? "open" : "close") + " the door");
+						if (GameInput.Down (KeyCode.E, Act.Interact)) {
+							Activate ();
+							GameAudio.Play ("door_open", transform.position);
+						}
+					}
 				}
 
 
@@ -88,6 +105,20 @@ namespace SunTemple
 
 
 
+
+		// the player is standing at the door (same floor, within reach)
+		bool PlayerNear(){
+			if (Player == null || !Player.activeInHierarchy) {
+				Player = GameObject.FindGameObjectWithTag (playerTag);
+				if (Player == null) return false;
+			}
+			Vector3 p = Player.transform.position + Vector3.up;
+			Bounds b = DoorCollider.bounds;
+			if (p.y < b.min.y - 0.5f || p.y > b.max.y + 0.5f) return false;
+			Vector3 c = b.ClosestPoint (p);
+			c.y = p.y;
+			return Vector3.Distance (c, p) <= InteractRange;
+		}
 
 		void TryToOpen(){
 

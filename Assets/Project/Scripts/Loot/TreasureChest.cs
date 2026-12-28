@@ -138,7 +138,7 @@ public class TreasureChest : MonoBehaviour
         // sound: the shimmer stops, the lid creaks open
         audioSource.Stop();
         audioSource.loop = false;
-        if (openSound != null) audioSource.PlayOneShot(openSound, 0.9f);
+        if (GameAudio.Play("chest_open", transform.position) == null && openSound != null) audioSource.PlayOneShot(openSound, 0.9f);
 
         // lid swings open with a small overshoot
         Quaternion open = lidClosed * Quaternion.Euler(openAngle, 0f, 0f);

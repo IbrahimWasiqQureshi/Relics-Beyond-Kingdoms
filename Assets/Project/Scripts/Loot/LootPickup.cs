@@ -193,14 +193,22 @@ public class LootPickup : MonoBehaviour
     private void Fly()
     {
         velocity += Physics.gravity * Time.deltaTime;
+
+        // don't fly through walls: hitting one stops the sideways motion, then it drops
+        Vector3 side = new Vector3(velocity.x, 0f, velocity.z);
+        RaycastHit wall;
+        if (side.sqrMagnitude > 0.0001f && Physics.SphereCast(transform.position, 0.1f, side.normalized, out wall, side.magnitude * Time.deltaTime + 0.1f, ~0, QueryTriggerInteraction.Ignore)
+            && EnemyFall.IsGround(wall.collider, null) && wall.normal.y < 0.5f)
+        {
+            velocity.x = 0f; velocity.z = 0f;
+        }
         Vector3 next = transform.position + velocity * Time.deltaTime;
 
-        RaycastHit hit;
-        if (velocity.y < 0f && Physics.Raycast(transform.position + Vector3.up * 0.2f, Vector3.down, out hit, 0.2f + hoverHeight + Mathf.Abs(velocity.y * Time.deltaTime), ~0, QueryTriggerInteraction.Ignore)
-            && !IsPlayerOrEnemy(hit.transform))
+        Vector3 floor;
+        if (velocity.y < 0f && FloorBelow(transform.position + Vector3.up * 0.2f, 0.2f + hoverHeight + Mathf.Abs(velocity.y * Time.deltaTime), out floor))
         {
             flying = false;
-            restPosition = hit.point + Vector3.up * hoverHeight;
+            restPosition = floor + Vector3.up * hoverHeight;
             transform.position = restPosition;
             return;
         }
@@ -290,17 +298,29 @@ public class LootPickup : MonoBehaviour
         return root.CompareTag("Player") || root.CompareTag("Enemy");
     }
 
+    /// Real floor under 'from': level geometry with a mostly flat top - never a body,
+    /// a character, other loot, an arrow, a wall face or a roof above the item.
     private static Vector3 GroundPoint(Vector3 from)
     {
-        RaycastHit[] hits = Physics.RaycastAll(from + Vector3.up * 1.5f, Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore);
+        Vector3 p;
+        if (FloorBelow(from + Vector3.up * 0.6f, 80f, out p)) return p;
+        if (FloorBelow(from + Vector3.up * 1.5f, 80f, out p)) return p;   // spawned just under the surface
+        return from;
+    }
+
+    private static bool FloorBelow(Vector3 start, float distance, out Vector3 point)
+    {
+        point = start;
+        RaycastHit[] hits = Physics.RaycastAll(start, Vector3.down, distance, ~0, QueryTriggerInteraction.Ignore);
         float best = float.MaxValue;
-        Vector3 point = from;
+        bool found = false;
         foreach (var h in hits)
         {
-            if (IsPlayerOrEnemy(h.transform)) continue;
-            if (h.distance < best) { best = h.distance; point = h.point; }
+            if (IsPlayerOrEnemy(h.transform) || !EnemyFall.IsGround(h.collider, null)) continue;
+            if (h.normal.y < 0.5f) continue;                       // a wall or steep slope, not a floor
+            if (h.distance < best) { best = h.distance; point = h.point; found = true; }
         }
-        return point;
+        return found;
     }
 
     // =================================================================

@@ -53,6 +53,9 @@ public class EnemyLoot : MonoBehaviour
     private void Update()
     {
         if (dropped) return;
+        // PERFORMANCE: checking 5 times a second is plenty (was every frame, with reflection)
+        if (Time.time < nextCheck) return;
+        nextCheck = Time.time + 0.2f;
 
         if (IsDead())
         {
@@ -67,7 +70,12 @@ public class EnemyLoot : MonoBehaviour
     private bool IsEngaged()
     {
         if (indicator != null && indicator.IsAlerted) return true;
-        GameObject p = GameObject.FindGameObjectWithTag("Player");
+        if (cachedPlayer == null || !cachedPlayer.activeInHierarchy || Time.time >= playerLookupAt)
+        {
+            cachedPlayer = GameObject.FindGameObjectWithTag("Player");
+            playerLookupAt = Time.time + 2f;
+        }
+        GameObject p = cachedPlayer;
         return p != null && Vector3.Distance(p.transform.position, transform.position) <= engageDistance;
     }
 
@@ -75,14 +83,30 @@ public class EnemyLoot : MonoBehaviour
     {
         if (lockOn != null && lockOn.IsDead) return true;
 
-        foreach (MonoBehaviour m in GetComponents<MonoBehaviour>())
+        if (deadFields == null)
         {
-            if (m == null || m == this) continue;
-            var f = m.GetType().GetField("isDead", Flags);
-            if (f != null && f.FieldType == typeof(bool) && (bool)f.GetValue(m)) return true;
+            // find the 'isDead' flags once, then just read them
+            var owners = new System.Collections.Generic.List<MonoBehaviour>();
+            var fields = new System.Collections.Generic.List<System.Reflection.FieldInfo>();
+            foreach (MonoBehaviour m in GetComponents<MonoBehaviour>())
+            {
+                if (m == null || m == this) continue;
+                var f = m.GetType().GetField("isDead", Flags);
+                if (f != null && f.FieldType == typeof(bool)) { owners.Add(m); fields.Add(f); }
+            }
+            deadOwners = owners.ToArray();
+            deadFields = fields.ToArray();
         }
+        for (int i = 0; i < deadFields.Length; i++)
+            if (deadOwners[i] != null && (bool)deadFields[i].GetValue(deadOwners[i])) return true;
         return false;
     }
+
+    private float nextCheck;
+    private MonoBehaviour[] deadOwners;
+    private System.Reflection.FieldInfo[] deadFields;
+    private GameObject cachedPlayer;
+    private float playerLookupAt;
 
     // =================================================================
 
@@ -116,6 +140,15 @@ public class EnemyLoot : MonoBehaviour
             Spawn(vialPrefab, origin + Vector3.right * 0.3f, 1, 0, 1);
     }
 
+    private static bool SameFloor(Vector3 origin, Vector3 pos)
+    {
+        Vector3 a = origin + Vector3.up * 0.5f, b = pos + Vector3.up * 0.5f;
+        RaycastHit hit;
+        if (Physics.Linecast(a, b, out hit, ~0, QueryTriggerInteraction.Ignore) && EnemyFall.IsGround(hit.collider, null)) return false;   // wall between
+        if (!Physics.Raycast(b, Vector3.down, out hit, 1.2f, ~0, QueryTriggerInteraction.Ignore)) return false;                      // ledge / drop
+        return hit.normal.y > 0.5f;
+    }
+
     private static void Spawn(GameObject prefab, Vector3 origin, int amount, int index, int count)
     {
         // no throwing: placed on the ground at the death spot, spread in a small circle so they don't overlap
@@ -125,6 +158,10 @@ public class EnemyLoot : MonoBehaviour
             float angle = (360f / Mathf.Max(1, count)) * index + Random.Range(-20f, 20f);
             pos += Quaternion.Euler(0f, angle, 0f) * Vector3.forward * Random.Range(0.35f, 0.6f);
         }
+
+        // the scattered spot must be on the same floor as the death spot (not past a wall,
+        // not over a ledge); otherwise drop it right at the death spot
+        if (pos != origin && !SameFloor(origin, pos)) pos = origin;
 
         GameObject go = Instantiate(prefab, pos, Quaternion.identity);
         var pickup = go.GetComponent<LootPickup>();

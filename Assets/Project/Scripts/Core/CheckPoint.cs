@@ -7,7 +7,8 @@ using UnityEngine;
 // a trigger and the cube is invisible while playing (still visible in
 // the editor so you can place it).
 //   - reaching it: "CHECKPOINT REACHED / Game auto-saved"
-//   - refills your healing flasks every time you pass
+//   - refills your healing flasks the FIRST time you reach it (once per checkpoint,
+//     so walking back and forth through it is not a free refill)
 //   - you respawn here when you die
 // =====================================================================
 
@@ -26,6 +27,23 @@ public class Checkpoint : MonoBehaviour
     [SerializeField] private string subtitle = "Game auto-saved";
 
     private string id;
+
+    // checkpoints that already gave their refill (cleared when a level loads)
+    private static readonly System.Collections.Generic.HashSet<string> refilled = new System.Collections.Generic.HashSet<string>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRefills()
+    {
+        refilled.Clear();
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnLevelLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnLevelLoaded;
+    }
+
+    private static void OnLevelLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    {
+        if (mode == UnityEngine.SceneManagement.LoadSceneMode.Single)
+            refilled.Clear();
+    }
 
     private void Awake()
     {
@@ -50,10 +68,18 @@ public class Checkpoint : MonoBehaviour
 
     private void Activate(GameObject player)
     {
-        if (refillFlasks)
+        // each checkpoint refills once per level load (see OnLevelLoaded)
+
+        bool didRefill = false;
+        if (refillFlasks && !refilled.Contains(id))
         {
             HealingFlaskSystem flask = player.GetComponentInParent<HealingFlaskSystem>();
-            if (flask != null) flask.RefillFlask();
+            if (flask != null && flask.HasFlask())
+            {
+                refilled.Add(id);
+                didRefill = flask.GetCurrentFlasks() < flask.GetMaxFlasks();
+                flask.RefillFlask();
+            }
         }
 
         if (CheckpointManager.Instance == null)
@@ -62,9 +88,10 @@ public class Checkpoint : MonoBehaviour
         Transform at = respawnPoint != null ? respawnPoint : transform;
         Quaternion facing = respawnPoint != null ? respawnPoint.rotation : player.transform.rotation;
         bool isNew = CheckpointManager.Instance.ReachCheckpoint(id, at.position, facing);
+        if (isNew) GameAudio.Play("checkpoint", at.position + Vector3.up);
 
         if (isNew)
-            ChronisHUD.Flash(title, subtitle);
+            ChronisHUD.Flash(title, didRefill ? subtitle + "  -  Flasks refilled" : subtitle);
     }
 
     private void OnDrawGizmos()

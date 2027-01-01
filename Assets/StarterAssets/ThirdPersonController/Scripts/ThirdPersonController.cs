@@ -119,6 +119,14 @@ namespace StarterAssets
         [Header("Player Grounded")]
 
         public bool Grounded = true;
+        [Tooltip("Floor this close under the feet (m) still counts as standing on it.")]
+        public float GroundSnapDistance = 0.45f;
+        private PlayerFootsteps _footsteps;
+
+        [HideInInspector]
+        [Tooltip("Set by PlayerFallDamage while the landing roll plays: no move input, gravity still applies.")]
+        public bool MovementLocked = false;
+
 
         public float GroundedOffset = -0.14f;
 
@@ -447,6 +455,23 @@ private void Update()
                     QueryTriggerInteraction.Ignore
                 );
 
+            // Uneven ground (stair edges, rocks, small dips, slopes): the thin check sphere
+            // can miss the floor for a moment and the fall animation flickers on.
+            // If there is floor just under the feet, count as grounded and stick to it.
+            if (!Grounded && _verticalVelocity <= 0f && _controller != null && _controller.enabled)
+            {
+                RaycastHit snapHit;
+                float r = GroundedRadius * 0.9f;
+                Vector3 from = transform.position + Vector3.up * (r + 0.1f);
+                if (Physics.SphereCast(from, r, Vector3.down, out snapHit, 0.1f + GroundSnapDistance,
+                        GroundLayers, QueryTriggerInteraction.Ignore) && snapHit.normal.y > 0.5f)
+                {
+                    Grounded = true;
+                    float drop = snapHit.distance - 0.1f;
+                    if (drop > 0.02f) _controller.Move(Vector3.down * drop);
+                }
+            }
+
             if (_hasAnimator)
             {
                 _animator.SetBool(
@@ -647,6 +672,25 @@ private void LockOnCameraRotation()
 
         private void Move()
         {
+            // =====================================================
+            // MOVEMENT LOCK (landing roll after a high fall)
+            // =====================================================
+            // PlayerFallDamage moves the player itself during the roll;
+            // here we only keep gravity going and stop the move input.
+
+            if (MovementLocked)
+            {
+                _speed = 0f;
+                _animationBlend = 0f;
+                if (_hasAnimator)
+                {
+                    _animator.SetFloat(_animIDSpeed, 0f);
+                    _animator.SetFloat(_animIDMotionSpeed, 0f);
+                }
+                _controller.Move(new Vector3(0f, _verticalVelocity, 0f) * Time.deltaTime);
+                return;
+            }
+
             // =====================================================
             // ATTACK LOCK
             // =====================================================
@@ -1620,25 +1664,13 @@ private void MoveWhileLockedOn()
         private void OnFootstep(
             AnimationEvent animationEvent)
         {
+            if (_footsteps == null) _footsteps = GetComponent<PlayerFootsteps>();
+            if (_footsteps != null && _footsteps.enabled) return;   // the feet drive the steps now
             if (animationEvent.animatorClipInfo.weight > 0.5f)
             {
-                if (FootstepAudioClips.Length > 0)
-                {
-                    var index =
-                        Random.Range(
-                            0,
-                            FootstepAudioClips.Length
-                        );
-
-
-                    AudioSource.PlayClipAtPoint(
-                        FootstepAudioClips[index],
-                        transform.TransformPoint(
-                            _controller.center
-                        ),
-                        FootstepAudioVolume
-                    );
-                }
+                // surface-aware footstep (stone / grass / earth), see GameAudio
+                bool running = _speed > (MoveSpeed + SprintSpeed) * 0.5f;
+                GameAudio.Footstep(transform.position, running);
             }
         }
 
@@ -1652,16 +1684,7 @@ private void MoveWhileLockedOn()
         {
             if (animationEvent.animatorClipInfo.weight > 0.5f)
             {
-                if (LandingAudioClip != null)
-                {
-                    AudioSource.PlayClipAtPoint(
-                        LandingAudioClip,
-                        transform.TransformPoint(
-                            _controller.center
-                        ),
-                        FootstepAudioVolume
-                    );
-                }
+                GameAudio.Landing(transform.position);
             }
         }
     }

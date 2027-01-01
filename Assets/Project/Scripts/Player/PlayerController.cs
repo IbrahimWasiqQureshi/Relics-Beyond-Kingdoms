@@ -373,6 +373,7 @@ public class PlayerController : MonoBehaviour
 
     public void ActiveWeapon()
     {
+        GameAudio.PlayWithAnimation("sword_draw", transform.position + Vector3.up * 1.2f, playerAnim);
         if (!isEquipped)
         {
             sword.SetActive(true);
@@ -762,6 +763,7 @@ public class PlayerController : MonoBehaviour
 
     private void StartDodge(DodgeType type, Vector3 moveDirection, Vector3 faceDirection, DodgeSettings settings, float distanceMultiplier, float turnTime)
     {
+        GameAudio.PlayWithAnimation("dodge", transform.position + Vector3.up * 0.6f, playerAnim);
         isDodging = true;
         lastDodge = type;
         activeDodge = settings;

@@ -184,6 +184,7 @@ public class HealingFlaskSystem : MonoBehaviour
 
     private void StartDrinking()
     {
+        GameAudio.PlayDelayed("potion_drink", transform, 0.45f);
         isDrinking = true;
 
         if (playerController != null)
@@ -244,6 +245,7 @@ public class HealingFlaskSystem : MonoBehaviour
 
     public void HealFromFlask()
     {
+        GameAudio.Play("heal", transform.position + Vector3.up);
         if (!isDrinking)
             return;
 

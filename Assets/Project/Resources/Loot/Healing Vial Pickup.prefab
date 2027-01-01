@@ -486,7 +486,7 @@ MonoBehaviour:
   bobAmount: 0.08
   pickupKey: 101
   pickupRange: 1.8
-  pickupSound: {fileID: 0}
+  pickupSound: {fileID: 8300000, guid: 65993289d1035dc47b4176f06cba9c09, type: 3}
   snapToGround: 1
 --- !u!1 &7678418288071680132
 GameObject:

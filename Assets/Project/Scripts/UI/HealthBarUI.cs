@@ -19,14 +19,21 @@ public class HealthBarUI : MonoBehaviour
         targetHealth = slider.value;
     }
 
+    private bool colorSet;
+
     private void Update()
     {
+        // PERFORMANCE: nothing to do while the bar is not moving (changing the UI
+        // every frame made all ~40 enemy health bars rebuild their canvas each frame)
+        if (Mathf.Approximately(slider.value, targetHealth) && colorSet) return;
+
         slider.value = Mathf.MoveTowards(
             slider.value,
             targetHealth,
             smoothSpeed * 100f * Time.deltaTime);
 
         fillImage.color = gradient.Evaluate(slider.normalizedValue);
+        colorSet = true;
     }
 
     public void SetMaxHealth(float maxHealth)

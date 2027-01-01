@@ -92,6 +92,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
             }
 
             Debug.Log("Guard broken: no stamina left");
+            GameAudio.Play("guard_break", transform.position + Vector3.up * 1.2f);
         }
 
         // =====================================================
@@ -115,6 +116,9 @@ public class PlayerHealth : MonoBehaviour, IDamageable
             healthBar.SetHealth(currentHealth);
 
         Debug.Log("Player HP: " + currentHealth);
+        if (currentHealth > 0) GameAudio.Voice(damage >= 25 ? "player_hurt_heavy" : "player_hurt", this);
+        GameAudio.Play("hit_flesh", transform.position + Vector3.up * 1.2f);
+        GameAudio.Play("hit_armor", transform.position + Vector3.up * 1.2f, 0.45f);
 
         if (CameraShake.Instance != null)
             CameraShake.Instance.ShakeOnDamage();
@@ -151,6 +155,58 @@ public class PlayerHealth : MonoBehaviour, IDamageable
         // =====================================================
 
         StartCoroutine(InvincibilityFrames());
+    }
+
+    // =========================================================
+    // FALL DAMAGE
+    // =========================================================
+
+    /// An arrow (or other projectile) hit the player: damage, camera shake and the
+    /// damage flashing as usual - but NO hit animation / flinch, the player keeps moving.
+    public void TakeProjectileDamage(int damage)
+    {
+        if (isDead || isInvincible || damage <= 0) return;
+        if (playerController != null && playerController.IsDodgeInvulnerable) return;
+
+        currentHealth = Mathf.Max(0, currentHealth - damage);
+        if (healthBar != null) healthBar.SetHealth(currentHealth);
+        Debug.Log("Player HP (arrow): " + currentHealth);
+
+        if (CameraShake.Instance != null) CameraShake.Instance.ShakeOnDamage();
+
+        if (currentHealth <= 0) { Die(); return; }
+        GameAudio.Voice(damage >= 25 ? "player_hurt_heavy" : "player_hurt", this);
+        StartCoroutine(InvincibilityFrames());   // damage flashing
+    }
+
+    /// Damage from hitting the ground (PlayerFallDamage). Blocking, dodge
+    /// i-frames and hit invincibility do not stop it. 'kill' = fell from a
+    /// lethal height. Returns true if the player died.
+    public bool TakeFallDamage(int damage, bool kill)
+    {
+        if (isDead) return true;
+        if (damage <= 0 && !kill) return false;
+
+        if (healingFlaskSystem != null)
+            healingFlaskSystem.InterruptHealing();
+
+        currentHealth = kill ? 0 : Mathf.Max(0, currentHealth - damage);
+
+        if (healthBar != null)
+            healthBar.SetHealth(currentHealth);
+
+        Debug.Log("Fall damage: " + (kill ? "lethal" : damage.ToString()) + "  Player HP: " + currentHealth);
+        if (currentHealth > 0) GameAudio.Voice(damage >= 25 ? "player_hurt_heavy" : "player_hurt", this);
+
+        if (CameraShake.Instance != null)
+            CameraShake.Instance.ShakeOnDamage();
+
+        if (currentHealth <= 0)
+        {
+            Die();
+            return true;
+        }
+        return false;
     }
 
     // =========================================================
@@ -218,6 +274,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
             return;
 
         Debug.Log("Attack Blocked");
+        GameAudio.Play("block", transform.position + Vector3.up * 1.2f);
 
         // STAMINA: holding the shield against a hit costs stamina
         if (stamina != null)
@@ -306,6 +363,8 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
         animator.applyRootMotion = true;
         animator.SetTrigger("Death");
+        GameAudio.Voice("player_death", this);
+        GameAudio.PlayDelayed("body_fall", transform, 1.1f);
 
         // Disable player movement
         if (playerController != null)

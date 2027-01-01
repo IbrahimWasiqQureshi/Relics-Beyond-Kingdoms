@@ -83,6 +83,7 @@ public class PauseMenuButton : MonoBehaviour, ISelectHandler, IDeselectHandler, 
 
     public void Press()
     {
+        GameAudio.Play2D("ui_click");
         if (onPressed != null)
             onPressed.Invoke();
 
@@ -93,6 +94,7 @@ public class PauseMenuButton : MonoBehaviour, ISelectHandler, IDeselectHandler, 
     // mouse over = select, so mouse and keyboard / gamepad share one highlight
     public void OnPointerEnter(PointerEventData eventData)
     {
+        GameAudio.Play2D("ui_hover");
         if (EventSystem.current != null)
             EventSystem.current.SetSelectedGameObject(gameObject);
     }
